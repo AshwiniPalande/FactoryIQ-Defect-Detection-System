@@ -1,0 +1,1648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FactoryIQ — Defect Detection System</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@300;400;500&display=swap');
+
+  :root {
+    --bg: #f4f6f9;
+    --surface: #ffffff;
+    --surface2: #f0f2f5;
+    --border: #e2e6ed;
+    --border2: #cdd3dc;
+    --text: #111827;
+    --text2: #4b5563;
+    --text3: #9ca3af;
+    --accent: #1a56db;
+    --accent2: #1447b5;
+    --accent-light: #eff4ff;
+    --warn: #d97706;
+    --warn-light: #fffbeb;
+    --danger: #dc2626;
+    --danger-light: #fef2f2;
+    --success: #059669;
+    --success-light: #ecfdf5;
+    --info: #2563eb;
+    --purple: #7c3aed;
+    --purple-light: #f5f3ff;
+    --font-head: 'Plus Jakarta Sans', sans-serif;
+    --font-body: 'Inter', sans-serif;
+    --font-mono: 'DM Mono', monospace;
+    --shadow-sm: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+    --shadow: 0 4px 12px rgba(0,0,0,0.06), 0 1px 3px rgba(0,0,0,0.04);
+    --shadow-md: 0 8px 24px rgba(0,0,0,0.08), 0 2px 6px rgba(0,0,0,0.04);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 14px;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+
+  /* ── LAYOUT ── */
+  .app { display: grid; grid-template-rows: 52px 1fr; grid-template-columns: 200px 1fr; min-height: 100vh; }
+
+  /* TOPBAR */
+  .topbar {
+    grid-column: 1 / -1; grid-row: 1;
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 20px; height: 52px; position: sticky; top: 0; z-index: 10;
+    box-shadow: var(--shadow-sm);
+  }
+  .logo { font-family: var(--font-head); font-size: 17px; font-weight: 800; color: var(--text); letter-spacing: -0.5px; }
+  .logo span { color: var(--accent); }
+  .topbar-right { display: flex; align-items: center; gap: 14px; }
+  .plant-badge {
+    font-family: var(--font-mono); font-size: 11px; color: var(--text2);
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px;
+  }
+  .live-badge {
+    display: flex; align-items: center; gap: 6px;
+    font-family: var(--font-mono); font-size: 11px; color: var(--success);
+    background: var(--success-light); border: 1px solid rgba(5,150,105,0.2); border-radius: 6px; padding: 4px 10px;
+  }
+  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.85)} }
+
+  /* SIDEBAR */
+  .sidebar {
+    grid-column: 1; grid-row: 2;
+    background: var(--surface); border-right: 1px solid var(--border);
+    padding: 16px 0; overflow-y: auto; position: sticky; top: 52px; height: calc(100vh - 52px);
+  }
+  .nav-section { font-size: 10px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text3); padding: 12px 16px 6px; font-family: var(--font-mono); }
+  .nav-item {
+    display: flex; align-items: center; gap: 9px;
+    padding: 9px 16px; cursor: pointer; font-size: 13px; color: var(--text2);
+    border-radius: 0; transition: all 0.12s; border-left: 3px solid transparent;
+  }
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active { background: var(--accent-light); color: var(--accent); border-left-color: var(--accent); font-weight: 500; }
+  .nav-item.warn { color: var(--warn); }
+  .nav-item.warn.active { background: var(--warn-light); border-left-color: var(--warn); }
+  .nav-icon { font-size: 14px; min-width: 16px; }
+  .nav-badge {
+    margin-left: auto; background: var(--danger); color: #fff;
+    font-size: 10px; font-family: var(--font-mono); padding: 1px 6px; border-radius: 10px;
+  }
+
+  /* MAIN */
+  .main { grid-column: 2; grid-row: 2; padding: 24px; overflow-y: auto; }
+
+  /* PAGE */
+  .page { display: none; }
+  .page.active { display: block; }
+  .page-header { margin-bottom: 24px; }
+  .page-header h1 { font-family: var(--font-head); font-size: 22px; font-weight: 800; color: var(--text); margin-bottom: 4px; }
+  .page-header p { font-size: 13px; color: var(--text2); }
+
+  /* STAT GRID */
+  .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 18px 20px; box-shadow: var(--shadow-sm);
+  }
+  .stat-label { font-size: 11px; font-family: var(--font-mono); color: var(--text3); text-transform: uppercase; letter-spacing: 0.7px; margin-bottom: 8px; }
+  .stat-value { font-family: var(--font-head); font-size: 28px; font-weight: 800; margin-bottom: 6px; }
+  .stat-value.blue { color: var(--accent); }
+  .stat-value.red { color: var(--danger); }
+  .stat-value.yellow { color: var(--warn); }
+  .stat-value.green { color: var(--success); }
+  .stat-sub { font-size: 12px; color: var(--text3); }
+  .stat-sub .up { color: var(--success); }
+  .stat-sub .down { color: var(--danger); }
+
+  /* CHART ROW */
+  .chart-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+
+  /* CARD */
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 18px 20px; box-shadow: var(--shadow-sm);
+  }
+  .card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; }
+  .card-title { font-family: var(--font-head); font-size: 14px; font-weight: 700; color: var(--text); }
+  .card-subtitle { font-size: 11px; color: var(--text3); margin-top: 3px; }
+  .card-badge {
+    font-family: var(--font-mono); font-size: 10px; padding: 3px 8px; border-radius: 4px;
+    font-weight: 500; letter-spacing: 0.5px; white-space: nowrap;
+  }
+  .card-badge.green { background: var(--success-light); color: var(--success); border: 1px solid rgba(5,150,105,0.2); }
+  .card-badge.yellow { background: var(--warn-light); color: var(--warn); border: 1px solid rgba(217,119,6,0.2); }
+  .card-badge.blue { background: var(--accent-light); color: var(--accent); border: 1px solid rgba(26,86,219,0.2); }
+  .card-badge.red { background: var(--danger-light); color: var(--danger); border: 1px solid rgba(220,38,38,0.2); }
+
+  /* TABLE */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 10px 12px; font-size: 10px; letter-spacing: 0.7px; color: var(--text3); font-family: var(--font-mono); text-transform: uppercase; border-bottom: 1px solid var(--border); }
+  td { padding: 11px 12px; border-bottom: 1px solid var(--border); }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface2); }
+
+  /* STATUS PILL */
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 500; font-family: var(--font-mono);
+  }
+  .status-pill.pass { background: var(--success-light); color: var(--success); }
+  .status-pill.fail { background: var(--danger-light); color: var(--danger); }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+  /* CONF BAR */
+  .conf-bar-wrap { display: flex; align-items: center; gap: 8px; }
+  .conf-bar { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; min-width: 60px; }
+  .conf-fill { height: 100%; border-radius: 3px; }
+
+  /* BUTTONS */
+  .btn {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 10px 20px; border-radius: 8px; border: none; cursor: pointer;
+    font-size: 13px; font-family: var(--font-body); font-weight: 500; transition: all 0.15s;
+    background: var(--accent); color: #fff;
+  }
+  .btn:hover { background: var(--accent2); }
+  .btn.secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn.secondary:hover { background: var(--border); }
+
+  /* FORM */
+  .form-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 20px; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group label { font-size: 11px; font-family: var(--font-mono); color: var(--text3); text-transform: uppercase; letter-spacing: 0.5px; }
+  .form-group input, .form-group select {
+    background: var(--surface2); border: 1px solid var(--border); color: var(--text);
+    border-radius: 8px; padding: 9px 12px; font-family: var(--font-body); font-size: 13px; outline: none;
+  }
+  .form-group input:focus, .form-group select:focus { border-color: var(--accent); }
+  .range-wrap { display: flex; align-items: center; gap: 10px; }
+  .range-wrap input[type=range] { flex: 1; accent-color: var(--accent); }
+  .range-val { font-family: var(--font-mono); font-size: 12px; color: var(--accent); min-width: 38px; }
+
+  /* RESULT BOX */
+  .result-box {
+    display: none; margin-top: 20px; padding: 18px 20px;
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 10px;
+  }
+  .result-box.show { display: block; }
+  .result-verdict { font-family: var(--font-head); font-size: 20px; font-weight: 800; margin-bottom: 14px; }
+  .result-verdict .pass { color: var(--success); }
+  .result-verdict .fail { color: var(--danger); }
+  .result-metrics { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; }
+  .result-metric { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+  .result-metric-label { font-size: 10px; font-family: var(--font-mono); color: var(--text3); text-transform: uppercase; margin-bottom: 6px; }
+  .result-metric-val { font-family: var(--font-head); font-size: 18px; font-weight: 700; }
+
+  /* SENSOR GRID */
+  .sensor-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+  .sensor-card {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 14px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .sensor-name { font-size: 11px; color: var(--text3); font-family: var(--font-mono); }
+  .sensor-val { font-family: var(--font-head); font-size: 22px; font-weight: 700; }
+  .sensor-val.ok { color: var(--accent); }
+  .sensor-val.warn { color: var(--warn); }
+  .sensor-val.crit { color: var(--danger); }
+  .sensor-bar { height: 3px; border-radius: 2px; background: var(--border); }
+  .sensor-fill { height: 100%; border-radius: 2px; transition: width 0.5s; }
+
+  /* ALERT ITEMS */
+  .alert-list { display: flex; flex-direction: column; gap: 8px; }
+  .alert-item {
+    display: flex; align-items: flex-start; gap: 12px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px; border-left: 3px solid transparent;
+  }
+  .alert-item.crit { border-left-color: var(--danger); }
+  .alert-item.warn { border-left-color: var(--warn); }
+  .alert-item.info { border-left-color: var(--info); }
+  .alert-icon { font-size: 18px; }
+  .alert-body { flex: 1; }
+  .alert-title { font-weight: 500; font-size: 13px; margin-bottom: 3px; }
+  .alert-detail { font-size: 12px; color: var(--text2); }
+  .alert-time { font-family: var(--font-mono); font-size: 11px; color: var(--text3); white-space: nowrap; }
+
+  /* TIMELINE */
+  .timeline { display: flex; flex-direction: column; gap: 0; }
+  .tl-item { display: flex; gap: 16px; }
+  .tl-line { display: flex; flex-direction: column; align-items: center; }
+  .tl-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; margin-top: 4px; }
+  .tl-rule { width: 1px; background: var(--border); flex: 1; margin: 4px 0; }
+  .tl-item:last-child .tl-rule { display: none; }
+  .tl-content { padding-bottom: 14px; }
+  .tl-label { font-size: 13px; font-weight: 500; }
+  .tl-sub { font-size: 12px; color: var(--text2); }
+  .tl-time { font-family: var(--font-mono); font-size: 11px; color: var(--text3); }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+  /* FULL WIDTH CARD */
+  .card.full { margin-bottom: 16px; }
+
+  /* SECTION TITLE */
+  .section-title { font-family: var(--font-head); font-size: 13px; font-weight: 600; color: var(--text2); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 1px; }
+
+  /* MODEL METRICS */
+  .metric-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .metric-name { font-family: var(--font-mono); font-size: 12px; color: var(--text2); min-width: 120px; }
+  .metric-bar-wrap { flex: 1; height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+  .metric-bar-fill { height: 100%; border-radius: 4px; background: var(--accent); }
+  .metric-num { font-family: var(--font-mono); font-size: 12px; color: var(--text); min-width: 40px; text-align: right; }
+
+  /* TABS */
+  .tabs { display: flex; gap: 0; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+  .tab {
+    padding: 10px 18px; cursor: pointer; font-size: 13px; color: var(--text2);
+    border-bottom: 2px solid transparent; margin-bottom: -1px; transition: all 0.15s;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* INPUT GROUP */
+  .input-row { display: flex; gap: 12px; margin-bottom: 16px; }
+  .input-row input { flex: 1; background: var(--surface2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 9px 14px; font-family: var(--font-body); font-size: 13px; outline: none; }
+  .input-row input:focus { border-color: var(--accent); }
+
+  /* DB TABLE DISPLAY */
+  #db-output {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: 16px; font-family: var(--font-mono); font-size: 12px;
+    color: var(--text2); min-height: 120px; max-height: 300px; overflow-y: auto;
+    white-space: pre-wrap; line-height: 1.7;
+  }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .mt-16 { margin-top: 16px; }
+  .mb-16 { margin-bottom: 16px; }
+
+  /* TOOLTIP */
+  .tooltip-wrap { position: relative; display: inline-block; }
+  .tooltip-wrap:hover .tooltip { display: block; }
+  .tooltip {
+    display: none; position: absolute; bottom: 110%; left: 50%; transform: translateX(-50%);
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 6px;
+    padding: 6px 10px; font-size: 11px; white-space: nowrap; z-index: 50;
+    pointer-events: none;
+  }
+
+  /* MECHANICAL PAGE */
+  .mech-component-selector { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+  .comp-btn {
+    padding: 8px 16px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface2); color: var(--text2); cursor: pointer;
+    font-family: var(--font-mono); font-size: 12px; transition: all 0.15s;
+  }
+  .comp-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .comp-btn.active { background: rgba(0,229,160,0.1); border-color: var(--accent); color: var(--accent); }
+
+  .stress-gauge-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .stress-gauge-label { font-size: 11px; font-family: var(--font-mono); color: var(--text3); letter-spacing: 0.7px; text-transform: uppercase; }
+  .stress-gauge-val { font-family: var(--font-head); font-size: 24px; font-weight: 700; }
+  .stress-gauge-bar { width: 100%; height: 10px; background: var(--border); border-radius: 5px; overflow: hidden; }
+  .stress-gauge-fill { height: 100%; border-radius: 5px; transition: width 0.6s, background 0.4s; }
+
+  .mech-grid-3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; margin-bottom: 16px; }
+  .mech-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+
+  .som-card {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .som-card-title { font-size: 11px; font-family: var(--font-mono); color: var(--text3); text-transform: uppercase; letter-spacing: 0.7px; }
+  .som-card-val { font-family: var(--font-head); font-size: 20px; font-weight: 700; }
+  .som-card-formula { font-family: var(--font-mono); font-size: 11px; color: var(--text3); padding: 6px 8px; background: var(--bg); border-radius: 4px; margin-top: 4px; }
+  .som-card-insight { font-size: 12px; color: var(--text2); }
+
+  .lifecycle-bar { display: flex; height: 32px; border-radius: 8px; overflow: hidden; margin-bottom: 8px; }
+  .lifecycle-seg { display: flex; align-items: center; justify-content: center; font-size: 10px; font-family: var(--font-mono); font-weight: 500; transition: flex 0.5s; }
+
+  .material-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .material-table th { text-align: left; padding: 8px 12px; font-size: 10px; letter-spacing: 0.7px; color: var(--text3); font-family: var(--font-mono); text-transform: uppercase; border-bottom: 1px solid var(--border); }
+  .material-table td { padding: 9px 12px; border-bottom: 1px solid var(--border); font-family: var(--font-mono); }
+  .material-table tr:last-child td { border-bottom: none; }
+  .material-table tr.highlight td { background: rgba(0,229,160,0.05); color: var(--accent); }
+
+  .mfg-process-row { display: flex; gap: 0; margin-bottom: 16px; align-items: stretch; }
+  .mfg-step {
+    flex: 1; background: var(--surface2); border: 1px solid var(--border);
+    border-right: none; padding: 12px 10px; text-align: center;
+  }
+  .mfg-step:first-child { border-radius: 8px 0 0 8px; }
+  .mfg-step:last-child { border-right: 1px solid var(--border); border-radius: 0 8px 8px 0; }
+  .mfg-step.active-step { background: rgba(0,229,160,0.08); border-color: var(--accent); }
+  .mfg-step-icon { font-size: 18px; margin-bottom: 6px; }
+  .mfg-step-name { font-size: 10px; font-family: var(--font-mono); color: var(--text2); }
+  .mfg-step-detail { font-size: 10px; color: var(--text3); margin-top: 3px; }
+
+  .wear-slider-wrap { display: flex; flex-direction: column; gap: 8px; }
+  .wear-slider-wrap input[type=range] { width: 100%; accent-color: var(--accent); }
+  .wear-result-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-top: 8px; }
+  .wear-result-cell { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px; text-align: center; }
+  .wear-result-cell .label { font-size: 10px; font-family: var(--font-mono); color: var(--text3); text-transform: uppercase; }
+  .wear-result-cell .val { font-family: var(--font-head); font-size: 17px; font-weight: 700; margin-top: 4px; }
+
+  .knowledge-tag {
+    display: inline-block; padding: 3px 9px; border-radius: 4px; font-size: 11px;
+    font-family: var(--font-mono); margin: 3px;
+    background: rgba(168,85,247,0.1); color: #a855f7; border: 1px solid rgba(168,85,247,0.25);
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="logo">Factory<span>IQ</span></div>
+    <div class="topbar-right">
+      <div class="plant-badge">PUNE-PLANT-01 · LINE-A3</div>
+      <div class="live-badge"><div class="live-dot"></div> LIVE</div>
+    </div>
+  </header>
+
+  <!-- SIDEBAR -->
+  <nav class="sidebar">
+    <div class="nav-section">Monitor</div>
+    <div class="nav-item active" onclick="showPage('dashboard')"><span class="nav-icon">◈</span> Dashboard</div>
+    <div class="nav-item warn" onclick="showPage('alerts')"><span class="nav-icon">◉</span> Alerts <span class="nav-badge" id="alert-count">3</span></div>
+    <div class="nav-section">Analysis</div>
+    <div class="nav-item" onclick="showPage('predict')"><span class="nav-icon">◎</span> Predict</div>
+    <div class="nav-item" onclick="showPage('sensors')"><span class="nav-icon">◌</span> Sensors</div>
+    <div class="nav-item" onclick="showPage('logs')"><span class="nav-icon">≡</span> Inspection Log</div>
+    <div class="nav-section">Mechanical</div>
+    <div class="nav-item" onclick="showPage('mechanalysis')"><span class="nav-icon">⚙</span> Component Analysis</div>
+    <div class="nav-section">System</div>
+    <div class="nav-item" onclick="showPage('model')"><span class="nav-icon">⬡</span> ML Model</div>
+    <div class="nav-item" onclick="showPage('database')"><span class="nav-icon">⬢</span> Database</div>
+  </nav>
+
+  <!-- MAIN CONTENT -->
+  <main class="main">
+
+    <!-- ======== DASHBOARD ======== -->
+    <div class="page active" id="page-dashboard">
+      <div class="page-header">
+        <h1>Production Overview</h1>
+        <p>Real-time defect monitoring · Shift A · <span id="live-time"></span></p>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="stat-label">Units Inspected</div>
+          <div class="stat-value blue" id="s-inspected">1,284</div>
+          <div class="stat-sub"><span class="up">↑ 4.2%</span> vs yesterday</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Defects Detected</div>
+          <div class="stat-value red" id="s-defects">38</div>
+          <div class="stat-sub"><span class="down">↑ 2 units</span> this hour</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Defect Rate</div>
+          <div class="stat-value yellow" id="s-rate">2.96%</div>
+          <div class="stat-sub"><span class="up">↓ 0.3%</span> vs shift avg</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Model Accuracy</div>
+          <div class="stat-value green">97.8%</div>
+          <div class="stat-sub"><span class="up">AUC 0.989</span> last eval</div>
+        </div>
+      </div>
+
+      <div class="chart-row">
+        <div class="card">
+          <div class="card-header">
+            <div><div class="card-title">Defect Rate — 24h</div><div class="card-subtitle">Inspections vs defects by hour</div></div>
+            <span class="card-badge yellow">LIVE</span>
+          </div>
+          <canvas id="chart-defect-rate" height="130"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div><div class="card-title">Defect Type Breakdown</div><div class="card-subtitle">Current shift distribution</div></div>
+            <span class="card-badge green">SHIFT A</span>
+          </div>
+          <canvas id="chart-type-pie" height="130"></canvas>
+        </div>
+      </div>
+
+      <div class="chart-row">
+        <div class="card">
+          <div class="card-header">
+            <div><div class="card-title">Sensor Feature Heatmap</div><div class="card-subtitle">Correlation with defect outcome</div></div>
+          </div>
+          <canvas id="chart-heatmap" height="140"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div><div class="card-title">Prediction Confidence</div><div class="card-subtitle">Last 20 predictions</div></div>
+            <span class="card-badge green">MODEL v2.3</span>
+          </div>
+          <canvas id="chart-confidence" height="140"></canvas>
+        </div>
+      </div>
+
+      <!-- Recent inspections -->
+      <div class="card full">
+        <div class="card-header">
+          <div><div class="card-title">Recent Inspections</div><div class="card-subtitle">Last 10 units from production line</div></div>
+          <button class="btn secondary" style="padding:6px 14px;font-size:12px" onclick="refreshTable()">↻ Refresh</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>Unit ID</th><th>Timestamp</th><th>Product</th>
+              <th>Temp (°C)</th><th>Pressure (bar)</th><th>Vibration</th>
+              <th>Outcome</th><th>Confidence</th>
+            </tr></thead>
+            <tbody id="recent-table"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======== PREDICT ======== -->
+    <div class="page" id="page-predict">
+      <div class="page-header">
+        <h1>Run Prediction</h1>
+        <p>Input sensor readings to predict defect probability using the ML model</p>
+      </div>
+
+      <div class="card full">
+        <div class="card-header">
+          <div><div class="card-title">Sensor Input</div><div class="card-subtitle">Enter live or manual readings from the production line</div></div>
+          <button class="btn secondary" style="padding:6px 14px;font-size:12px" onclick="randomize()">⚡ Auto-fill</button>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Temperature (°C)</label>
+            <input type="number" id="f-temp" value="72.4" min="0" max="200" step="0.1">
+          </div>
+          <div class="form-group">
+            <label>Pressure (bar)</label>
+            <input type="number" id="f-pressure" value="3.8" min="0" max="20" step="0.01">
+          </div>
+          <div class="form-group">
+            <label>Vibration (mm/s)</label>
+            <input type="number" id="f-vibration" value="1.2" min="0" max="20" step="0.01">
+          </div>
+          <div class="form-group">
+            <label>Humidity (%)</label>
+            <input type="number" id="f-humidity" value="45" min="0" max="100" step="1">
+          </div>
+          <div class="form-group">
+            <label>RPM</label>
+            <input type="number" id="f-rpm" value="1450" min="0" max="5000" step="10">
+          </div>
+          <div class="form-group">
+            <label>Tool Wear (hrs)</label>
+            <input type="number" id="f-wear" value="62" min="0" max="300" step="1">
+          </div>
+          <div class="form-group">
+            <label>Torque (Nm)</label>
+            <input type="number" id="f-torque" value="34.2" min="0" max="200" step="0.1">
+          </div>
+          <div class="form-group">
+            <label>Material Type</label>
+            <select id="f-material">
+              <option value="steel">Steel</option>
+              <option value="aluminum">Aluminum</option>
+              <option value="polymer">Polymer</option>
+              <option value="composite">Composite</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Line Speed</label>
+            <div class="range-wrap">
+              <input type="range" id="f-speed" min="0" max="100" value="78" oninput="document.getElementById('speed-val').textContent=this.value+'%'">
+              <span class="range-val" id="speed-val">78%</span>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:12px">
+          <button class="btn" onclick="predict()">▶ Run Prediction</button>
+          <button class="btn secondary" onclick="batchPredict()">⊞ Batch Run (10)</button>
+        </div>
+
+        <div class="result-box" id="result-box">
+          <div class="result-verdict" id="result-verdict"></div>
+          <div class="result-metrics" id="result-metrics"></div>
+          <div style="margin-top:14px;font-size:12px;color:var(--text2);font-family:var(--font-mono)" id="result-detail"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======== SENSORS ======== -->
+    <div class="page" id="page-sensors">
+      <div class="page-header">
+        <h1>Live Sensor Feed</h1>
+        <p>Real-time readings from all sensors on Line A3 — updates every 2s</p>
+      </div>
+
+      <div class="sensor-grid" id="sensor-grid"></div>
+
+      <div class="card full">
+        <div class="card-header">
+          <div><div class="card-title">Temperature Trend</div><div class="card-subtitle">Rolling 60-second window</div></div>
+          <span class="card-badge green">AUTO-REFRESH</span>
+        </div>
+        <canvas id="chart-temp-live" height="100"></canvas>
+      </div>
+    </div>
+
+    <!-- ======== ALERTS ======== -->
+    <div class="page" id="page-alerts">
+      <div class="page-header">
+        <h1>Active Alerts</h1>
+        <p>Anomaly flags and threshold breaches from the detection engine</p>
+      </div>
+      <div class="alert-list" id="alert-list"></div>
+    </div>
+
+    <!-- ======== LOGS ======== -->
+    <div class="page" id="page-logs">
+      <div class="page-header">
+        <h1>Inspection Log</h1>
+        <p>Full history of all model predictions and quality outcomes</p>
+      </div>
+
+      <div class="input-row mb-16">
+        <input type="text" id="log-search" placeholder="Search by unit ID, product type, or outcome..." oninput="filterLogs()">
+        <button class="btn secondary" style="white-space:nowrap;padding:9px 16px">Filter</button>
+      </div>
+
+      <div class="card full">
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>#</th><th>Unit ID</th><th>Product</th><th>Timestamp</th>
+              <th>Defect Type</th><th>Confidence</th><th>Outcome</th><th>Action</th>
+            </tr></thead>
+            <tbody id="log-table"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======== ML MODEL ======== -->
+    <div class="page" id="page-model">
+      <div class="page-header">
+        <h1>ML Model Info</h1>
+        <p>Architecture, metrics, and feature importance of the deployed classification model</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header"><div><div class="card-title">Model Architecture</div></div></div>
+          <div id="model-arch"></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div><div class="card-title">Performance Metrics</div></div></div>
+          <div id="model-metrics"></div>
+        </div>
+      </div>
+
+      <div class="chart-row mt-16">
+        <div class="card">
+          <div class="card-header"><div><div class="card-title">Feature Importance</div><div class="card-subtitle">Top contributors to defect prediction</div></div></div>
+          <canvas id="chart-feature-imp" height="140"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-header"><div><div class="card-title">Confusion Matrix</div><div class="card-subtitle">Test set — 500 samples</div></div></div>
+          <canvas id="chart-confusion" height="140"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======== DATABASE ======== -->
+    <div class="page" id="page-database">
+      <div class="page-header">
+        <h1>Database Explorer</h1>
+        <p>Query the in-memory SQLite-equivalent store powering this dashboard</p>
+      </div>
+
+      <div class="card full mb-16">
+        <div class="card-header"><div><div class="card-title">Schema</div></div></div>
+        <div style="font-family:var(--font-mono);font-size:12px;color:var(--text2);line-height:2">
+          <span style="color:var(--accent)">TABLE</span> inspections (
+            id INTEGER PK,
+            unit_id TEXT,
+            product_type TEXT,
+            timestamp DATETIME,
+            temp REAL, pressure REAL, vibration REAL, humidity REAL,
+            rpm INTEGER, tool_wear INTEGER, torque REAL, speed REAL,
+            defect_type TEXT, confidence REAL, outcome TEXT
+          )
+        </div>
+      </div>
+
+      <div class="card full">
+        <div class="card-header"><div><div class="card-title">Query Console</div></div></div>
+        <div class="tabs">
+          <div class="tab active" onclick="dbQuery('all')">SELECT ALL</div>
+          <div class="tab" onclick="dbQuery('defects')">DEFECTS ONLY</div>
+          <div class="tab" onclick="dbQuery('stats')">STATS</div>
+          <div class="tab" onclick="dbQuery('recent')">LAST 5</div>
+        </div>
+        <div id="db-output">-- Click a query above to run it</div>
+        <div style="margin-top:10px;font-size:11px;color:var(--text3);font-family:var(--font-mono)">
+          <span id="db-row-count"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======== MECHANICAL ANALYSIS ======== -->
+    <div class="page" id="page-mechanalysis">
+      <div class="page-header">
+        <h1>Component Mechanical Analysis</h1>
+        <p>Stress · Wear · Fatigue · Manufacturing Process — grounded in SOM & Manufacturing Processes</p>
+      </div>
+
+      <!-- COMPONENT SELECTOR -->
+      <div class="mech-component-selector" id="comp-selector">
+        <button class="comp-btn active" onclick="selectComp('gear')">⚙ Gear Assembly</button>
+        <button class="comp-btn" onclick="selectComp('shaft')">⟋ Drive Shaft</button>
+        <button class="comp-btn" onclick="selectComp('disc')">◯ Brake Disc</button>
+        <button class="comp-btn" onclick="selectComp('cam')">⌇ Camshaft</button>
+      </div>
+
+      <!-- SOM SECTION: Stress, Strain, FOS -->
+      <div class="card full mb-16">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Strength of Materials — Live Stress Analysis</div>
+            <div class="card-subtitle">σ = F/A · ε = σ/E · FOS = σ_yield / σ_applied</div>
+          </div>
+          <span class="card-badge green" id="comp-name-badge">GEAR ASSEMBLY</span>
+        </div>
+        <div class="mech-grid-3" id="som-cards"></div>
+        <div style="margin-top:4px">
+          <div style="font-size:11px;font-family:var(--font-mono);color:var(--text3);margin-bottom:10px">STRESS UTILISATION</div>
+          <div id="stress-bars"></div>
+        </div>
+      </div>
+
+      <!-- TOOL WEAR CALCULATOR -->
+      <div class="mech-grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div><div class="card-title">Tool Wear Impact Calculator</div><div class="card-subtitle">Taylor's Tool Life Equation: VT<sup>n</sup> = C</div></div>
+          </div>
+          <div class="wear-slider-wrap">
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text2)">
+              <span>Tool Wear (hrs)</span>
+              <span style="font-family:var(--font-mono);color:var(--accent)" id="wear-display">120 hrs</span>
+            </div>
+            <input type="range" min="0" max="300" value="120" id="wear-slider" oninput="updateWear(this.value)">
+            <div class="wear-result-grid" id="wear-results"></div>
+            <div style="font-size:11px;color:var(--text3);font-family:var(--font-mono);margin-top:4px" id="wear-verdict"></div>
+          </div>
+        </div>
+
+        <!-- MATERIAL PROPERTIES -->
+        <div class="card">
+          <div class="card-header">
+            <div><div class="card-title">Material Properties</div><div class="card-subtitle">Common automotive materials — SOM reference</div></div>
+          </div>
+          <table class="material-table" id="material-table"></table>
+        </div>
+      </div>
+
+      <!-- MANUFACTURING PROCESS FLOW -->
+      <div class="card full mb-16">
+        <div class="card-header">
+          <div><div class="card-title">Manufacturing Process Chain</div><div class="card-subtitle">From raw material to finished component — defect risk per stage</div></div>
+        </div>
+        <div class="mfg-process-row" id="mfg-steps"></div>
+        <div style="font-size:12px;color:var(--text2);margin-top:4px" id="mfg-insight"></div>
+      </div>
+
+      <!-- FATIGUE & LIFECYCLE -->
+      <div class="mech-grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div><div class="card-title">Component Lifecycle</div><div class="card-subtitle">Estimated remaining service life</div></div>
+          </div>
+          <canvas id="chart-lifecycle" height="140"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div><div class="card-title">Fatigue Analysis</div><div class="card-subtitle">S-N Curve — stress amplitude vs cycles</div></div>
+          </div>
+          <canvas id="chart-fatigue" height="140"></canvas>
+        </div>
+      </div>
+
+      <!-- KNOWLEDGE BRIDGE BANNER -->
+      <div class="card full" style="border-color:rgba(168,85,247,0.3);background:rgba(168,85,247,0.04)">
+        <div class="card-header">
+          <div><div class="card-title" style="color:#a855f7">CS × Mechanical Engineering Bridge</div>
+          <div class="card-subtitle">How minor branch knowledge directly enhances this ML system</div></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+          <div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--text3);margin-bottom:10px;text-transform:uppercase">Mechanical Concepts Applied</div>
+            <div id="mech-tags"></div>
+          </div>
+          <div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--text3);margin-bottom:10px;text-transform:uppercase">How It Improves the ML Model</div>
+            <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;color:var(--text2)" id="bridge-points"></div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- end mechanalysis page -->
+
+  </main>
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+// DATABASE (in-memory store)
+// ─────────────────────────────────────────────
+const DB = {
+  inspections: []
+};
+
+const PRODUCTS = ['Gear Assembly', 'Drive Shaft', 'Brake Disc', 'Camshaft', 'CV Joint', 'Alternator Housing'];
+const DEFECT_TYPES = ['Surface Crack', 'Dimensional Error', 'Material Void', 'Thermal Fatigue', 'None', 'None', 'None', 'None'];
+const outcomes_pool = ['PASS','PASS','PASS','PASS','PASS','PASS','FAIL','FAIL'];
+
+function randBetween(a,b,d=2) { return parseFloat((Math.random()*(b-a)+a).toFixed(d)); }
+function randInt(a,b) { return Math.floor(Math.random()*(b-a+1))+a; }
+function choice(arr) { return arr[Math.floor(Math.random()*arr.length)]; }
+
+function generateUnit(i) {
+  const outcome = choice(outcomes_pool);
+  const defect = outcome === 'FAIL' ? choice(DEFECT_TYPES.filter(d=>d!=='None')) : 'None';
+  const confidence = outcome === 'FAIL' ? randBetween(0.72, 0.99) : randBetween(0.80, 0.99);
+  const now = new Date(Date.now() - i*180000);
+  return {
+    id: 1000+i,
+    unit_id: `U-${2024+i}`,
+    product_type: choice(PRODUCTS),
+    timestamp: now.toISOString().replace('T',' ').substring(0,19),
+    temp: randBetween(55,110),
+    pressure: randBetween(2.5,7.8),
+    vibration: randBetween(0.3, 4.8),
+    humidity: randInt(30,75),
+    rpm: randInt(800,2400),
+    tool_wear: randInt(0,280),
+    torque: randBetween(18,68),
+    speed: randInt(40,100),
+    defect_type: defect,
+    confidence: confidence,
+    outcome: outcome
+  };
+}
+
+// Seed database
+for(let i=0;i<80;i++) DB.inspections.push(generateUnit(i));
+
+// ─────────────────────────────────────────────
+// NAVIGATION
+// ─────────────────────────────────────────────
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  const items = document.querySelectorAll('.nav-item');
+  items.forEach(item => { if(item.getAttribute('onclick').includes(id)) item.classList.add('active'); });
+  if(id==='logs') renderLogTable(DB.inspections);
+  if(id==='model') renderModel();
+  if(id==='sensors') startSensors();
+  if(id==='alerts') renderAlerts();
+}
+
+// ─────────────────────────────────────────────
+// LIVE TIME
+// ─────────────────────────────────────────────
+function updateTime() {
+  const now = new Date();
+  document.getElementById('live-time').textContent = now.toLocaleTimeString('en-IN',{hour12:false});
+}
+setInterval(updateTime,1000); updateTime();
+
+// ─────────────────────────────────────────────
+// CHARTS
+// ─────────────────────────────────────────────
+const chartDefaults = {
+  color: '#8a909e',
+  borderColor: '#232832',
+  font: { family: 'DM Mono, monospace', size: 11 }
+};
+
+Chart.defaults.color = chartDefaults.color;
+Chart.defaults.borderColor = chartDefaults.borderColor;
+Chart.defaults.font.family = chartDefaults.font.family;
+Chart.defaults.font.size = chartDefaults.font.size;
+
+// Defect Rate Line
+const drCtx = document.getElementById('chart-defect-rate').getContext('2d');
+const drHours = Array.from({length:24},(_,i)=>`${i.toString().padStart(2,'0')}:00`);
+const drInspections = Array.from({length:24},()=>randInt(40,80));
+const drDefects = drInspections.map(v=>Math.round(v*randBetween(0.01,0.06)));
+const drChart = new Chart(drCtx,{
+  type:'bar',
+  data:{
+    labels:drHours,
+    datasets:[
+      {label:'Inspections',data:drInspections,backgroundColor:'rgba(59,130,246,0.25)',borderColor:'rgba(59,130,246,0.6)',borderWidth:1,borderRadius:3,yAxisID:'y1'},
+      {label:'Defects',data:drDefects,type:'line',backgroundColor:'rgba(239,68,68,0.15)',borderColor:'#ef4444',borderWidth:2,pointRadius:3,pointBackgroundColor:'#ef4444',tension:0.4,fill:true,yAxisID:'y'}
+    ]
+  },
+  options:{
+    responsive:true,
+    plugins:{legend:{display:true,labels:{color:'#8a909e',font:{size:11}}}},
+    scales:{
+      x:{grid:{color:'#1a1e26'},ticks:{maxTicksLimit:8}},
+      y:{grid:{color:'#1a1e26'},title:{display:true,text:'Defects',color:'#ef4444',font:{size:10}}},
+      y1:{position:'right',grid:{drawOnChartArea:false},title:{display:true,text:'Inspections',color:'rgba(59,130,246,0.8)',font:{size:10}}}
+    }
+  }
+});
+
+// Pie
+const pieCtx = document.getElementById('chart-type-pie').getContext('2d');
+new Chart(pieCtx,{
+  type:'doughnut',
+  data:{
+    labels:['Surface Crack','Dimensional Error','Material Void','Thermal Fatigue'],
+    datasets:[{data:[14,9,8,7],backgroundColor:['#ef4444','#f59e0b','#a855f7','#3b82f6'],borderWidth:0,hoverOffset:4}]
+  },
+  options:{
+    responsive:true,
+    cutout:'62%',
+    plugins:{legend:{position:'right',labels:{color:'#8a909e',font:{size:11},padding:12}}}
+  }
+});
+
+// Heatmap (bar approximation)
+const hmCtx = document.getElementById('chart-heatmap').getContext('2d');
+const features = ['Tool Wear','Temp','Vibration','Torque','Pressure','RPM','Humidity','Speed'];
+const corrValues = [0.82,0.74,0.68,0.61,0.55,0.42,0.31,0.18];
+new Chart(hmCtx,{
+  type:'bar',
+  data:{
+    labels:features,
+    datasets:[{
+      label:'Correlation with Defect',
+      data:corrValues,
+      backgroundColor:corrValues.map(v=>v>0.7?'rgba(239,68,68,0.7)':v>0.5?'rgba(245,158,11,0.7)':'rgba(0,229,160,0.5)'),
+      borderRadius:4, borderWidth:0
+    }]
+  },
+  options:{
+    indexAxis:'y',
+    responsive:true,
+    plugins:{legend:{display:false}},
+    scales:{
+      x:{grid:{color:'#1a1e26'},min:0,max:1,ticks:{callback:v=>v.toFixed(1)}},
+      y:{grid:{color:'#1a1e26'}}
+    }
+  }
+});
+
+// Confidence scatter
+const confCtx = document.getElementById('chart-confidence').getContext('2d');
+const last20 = DB.inspections.slice(0,20);
+new Chart(confCtx,{
+  type:'scatter',
+  data:{
+    datasets:[
+      {label:'Pass',data:last20.filter(r=>r.outcome==='PASS').map((r,i)=>({x:i,y:r.confidence})),backgroundColor:'rgba(0,229,160,0.7)',pointRadius:5},
+      {label:'Fail',data:last20.filter(r=>r.outcome==='FAIL').map((r,i)=>({x:i,y:r.confidence})),backgroundColor:'rgba(239,68,68,0.8)',pointRadius:5}
+    ]
+  },
+  options:{
+    responsive:true,
+    plugins:{legend:{labels:{color:'#8a909e',font:{size:11}}}},
+    scales:{
+      x:{grid:{color:'#1a1e26'},title:{display:true,text:'Prediction Index',color:'#4a5066',font:{size:10}}},
+      y:{grid:{color:'#1a1e26'},min:0.5,max:1,title:{display:true,text:'Confidence',color:'#4a5066',font:{size:10}}}
+    }
+  }
+});
+
+// ─────────────────────────────────────────────
+// RECENT TABLE
+// ─────────────────────────────────────────────
+function confColor(v) { return v>0.9?'var(--accent)':v>0.75?'var(--warn)':'var(--danger)'; }
+function renderRecentTable(data) {
+  const tb = document.getElementById('recent-table');
+  tb.innerHTML = data.slice(0,10).map(r=>`
+    <tr>
+      <td style="font-family:var(--font-mono);font-size:12px">${r.unit_id}</td>
+      <td style="font-family:var(--font-mono);font-size:11px;color:var(--text2)">${r.timestamp}</td>
+      <td>${r.product_type}</td>
+      <td style="font-family:var(--font-mono)">${r.temp.toFixed(1)}</td>
+      <td style="font-family:var(--font-mono)">${r.pressure.toFixed(2)}</td>
+      <td style="font-family:var(--font-mono)">${r.vibration.toFixed(2)}</td>
+      <td><span class="status-pill ${r.outcome==='PASS'?'pass':'fail'}"><span class="status-dot"></span>${r.outcome}</span></td>
+      <td>
+        <div class="conf-bar-wrap">
+          <div class="conf-bar"><div class="conf-fill" style="width:${(r.confidence*100).toFixed(0)}%;background:${confColor(r.confidence)}"></div></div>
+          <span style="font-family:var(--font-mono);font-size:11px;color:${confColor(r.confidence)};min-width:36px">${(r.confidence*100).toFixed(0)}%</span>
+        </div>
+      </td>
+    </tr>`).join('');
+}
+renderRecentTable(DB.inspections);
+
+function refreshTable() {
+  DB.inspections.unshift(generateUnit(0));
+  renderRecentTable(DB.inspections);
+  const s = document.getElementById('s-inspected');
+  const cur = parseInt(s.textContent.replace(',',''));
+  s.textContent = (cur+1).toLocaleString();
+}
+
+// ─────────────────────────────────────────────
+// PREDICTION ENGINE (ML simulation)
+// ─────────────────────────────────────────────
+const FEATURE_WEIGHTS = {temp:0.18,pressure:0.12,vibration:0.22,humidity:0.08,rpm:0.1,wear:0.25,torque:0.15,speed:0.1};
+const THRESHOLDS = {temp:[0,140],pressure:[0,10],vibration:[0,6],humidity:[0,100],rpm:[0,3000],wear:[0,300],torque:[0,80],speed:[0,100]};
+
+function normalize(val, key) {
+  const [mn,mx] = THRESHOLDS[key];
+  return (val-mn)/(mx-mn);
+}
+
+function mlPredict(inputs) {
+  let score = 0;
+  score += normalize(inputs.temp,'temp') * FEATURE_WEIGHTS.temp;
+  score += normalize(inputs.pressure,'pressure') * FEATURE_WEIGHTS.pressure;
+  score += normalize(inputs.vibration,'vibration') * FEATURE_WEIGHTS.vibration;
+  score += normalize(inputs.humidity,'humidity') * FEATURE_WEIGHTS.humidity;
+  score += normalize(inputs.rpm,'rpm') * FEATURE_WEIGHTS.rpm;
+  score += normalize(inputs.wear,'wear') * FEATURE_WEIGHTS.wear;
+  score += normalize(inputs.torque,'torque') * FEATURE_WEIGHTS.torque;
+  score += normalize(inputs.speed,'speed') * FEATURE_WEIGHTS.speed;
+  // Sigmoid
+  const defect_prob = 1/(1+Math.exp(-(score*10-4.5)));
+  const pass_prob = 1-defect_prob;
+  const confidence = defect_prob > 0.5 ? defect_prob : pass_prob;
+  return { defect_prob, pass_prob, confidence, outcome: defect_prob>0.5?'FAIL':'PASS' };
+}
+
+function getInputs() {
+  return {
+    temp:parseFloat(document.getElementById('f-temp').value)||72,
+    pressure:parseFloat(document.getElementById('f-pressure').value)||3.8,
+    vibration:parseFloat(document.getElementById('f-vibration').value)||1.2,
+    humidity:parseFloat(document.getElementById('f-humidity').value)||45,
+    rpm:parseInt(document.getElementById('f-rpm').value)||1450,
+    wear:parseInt(document.getElementById('f-wear').value)||62,
+    torque:parseFloat(document.getElementById('f-torque').value)||34,
+    speed:parseInt(document.getElementById('f-speed').value)||78
+  };
+}
+
+function predict() {
+  const inputs = getInputs();
+  const result = mlPredict(inputs);
+  const box = document.getElementById('result-box');
+  const verdict = document.getElementById('result-verdict');
+  const metrics = document.getElementById('result-metrics');
+  const detail = document.getElementById('result-detail');
+
+  verdict.innerHTML = result.outcome==='PASS'
+    ? `<span class="pass">✓ PASS</span>`
+    : `<span class="fail">✗ DEFECT DETECTED</span>`;
+
+  metrics.innerHTML = `
+    <div class="result-metric"><div class="result-metric-label">Defect Prob</div><div class="result-metric-val" style="color:${result.defect_prob>0.5?'var(--danger)':'var(--accent)'}">${(result.defect_prob*100).toFixed(1)}%</div></div>
+    <div class="result-metric"><div class="result-metric-label">Pass Prob</div><div class="result-metric-val" style="color:var(--accent)">${(result.pass_prob*100).toFixed(1)}%</div></div>
+    <div class="result-metric"><div class="result-metric-label">Confidence</div><div class="result-metric-val" style="color:var(--warn)">${(result.confidence*100).toFixed(1)}%</div></div>
+    <div class="result-metric"><div class="result-metric-label">Model</div><div class="result-metric-val" style="font-size:13px;color:var(--text2)">v2.3 · Keras</div></div>
+  `;
+
+  const dominant = Object.entries(FEATURE_WEIGHTS).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k])=>k);
+  detail.textContent = `Top contributing features: ${dominant.join(', ')} · Logistic sigmoid · Threshold: 0.50`;
+
+  box.classList.add('show');
+
+  // Save to DB
+  const entry = { ...inputs, id: DB.inspections.length+1000, unit_id:'U-MANUAL', product_type:'Manual Input',
+    timestamp: new Date().toISOString().replace('T',' ').substring(0,19),
+    defect_type: result.outcome==='FAIL'?'Unknown':'None',
+    confidence: result.confidence, outcome: result.outcome };
+  DB.inspections.unshift(entry);
+}
+
+function batchPredict() {
+  for(let i=0;i<10;i++) { DB.inspections.unshift(generateUnit(i)); }
+  const results = DB.inspections.slice(0,10);
+  const fails = results.filter(r=>r.outcome==='FAIL').length;
+  const box = document.getElementById('result-box');
+  const verdict = document.getElementById('result-verdict');
+  const metrics = document.getElementById('result-metrics');
+  verdict.innerHTML = `<span style="color:var(--info)">Batch Complete</span>`;
+  metrics.innerHTML = `
+    <div class="result-metric"><div class="result-metric-label">Batch Size</div><div class="result-metric-val">10</div></div>
+    <div class="result-metric"><div class="result-metric-label">Defects Found</div><div class="result-metric-val" style="color:var(--danger)">${fails}</div></div>
+    <div class="result-metric"><div class="result-metric-label">Pass Rate</div><div class="result-metric-val" style="color:var(--accent)">${((10-fails)/10*100).toFixed(0)}%</div></div>
+    <div class="result-metric"><div class="result-metric-label">Avg Confidence</div><div class="result-metric-val">${(results.reduce((s,r)=>s+r.confidence,0)/10*100).toFixed(1)}%</div></div>
+  `;
+  box.classList.add('show');
+}
+
+function randomize() {
+  document.getElementById('f-temp').value = randBetween(50,120);
+  document.getElementById('f-pressure').value = randBetween(2,8);
+  document.getElementById('f-vibration').value = randBetween(0.1,5);
+  document.getElementById('f-humidity').value = randInt(20,80);
+  document.getElementById('f-rpm').value = randInt(600,2500);
+  document.getElementById('f-wear').value = randInt(0,290);
+  document.getElementById('f-torque').value = randBetween(10,70);
+  const s = randInt(30,100);
+  document.getElementById('f-speed').value = s;
+  document.getElementById('speed-val').textContent = s+'%';
+}
+
+// ─────────────────────────────────────────────
+// SENSORS LIVE
+// ─────────────────────────────────────────────
+const SENSOR_DEFS = [
+  {key:'temp',name:'Temperature',unit:'°C',min:50,max:120,warn:95,crit:108},
+  {key:'pressure',name:'Pressure',unit:'bar',min:2,max:8,warn:6.5,crit:7.5},
+  {key:'vibration',name:'Vibration',unit:'mm/s',min:0,max:6,warn:3.5,crit:5},
+  {key:'rpm',name:'RPM',unit:'rpm',min:800,max:2400,warn:2100,crit:2300},
+  {key:'torque',name:'Torque',unit:'Nm',min:15,max:70,warn:58,crit:65},
+  {key:'humidity',name:'Humidity',unit:'%',min:20,max:80,warn:70,crit:78},
+  {key:'wear',name:'Tool Wear',unit:'hrs',min:0,max:300,warn:220,crit:260},
+  {key:'speed',name:'Line Speed',unit:'%',min:0,max:100,warn:90,crit:97},
+];
+
+let sensorVals = {};
+SENSOR_DEFS.forEach(s=>{ sensorVals[s.key]=randBetween(s.min,s.max); });
+
+let tempHistory = Array.from({length:30},()=>randBetween(65,90));
+let tempChart = null;
+let sensorTimer = null;
+
+function renderSensorGrid() {
+  const grid = document.getElementById('sensor-grid');
+  grid.innerHTML = SENSOR_DEFS.map(s=>{
+    const v = sensorVals[s.key];
+    const pct = ((v-s.min)/(s.max-s.min)*100).toFixed(0);
+    const cls = v>=s.crit?'crit':v>=s.warn?'warn':'ok';
+    const fillColor = cls==='crit'?'var(--danger)':cls==='warn'?'var(--warn)':'var(--accent)';
+    return `<div class="sensor-card">
+      <div class="sensor-name">${s.name}</div>
+      <div class="sensor-val ${cls}">${typeof v==='number'?v.toFixed(v>100?0:1):v} <span style="font-size:12px;font-weight:400;opacity:0.6">${s.unit}</span></div>
+      <div class="sensor-bar"><div class="sensor-fill" style="width:${pct}%;background:${fillColor}"></div></div>
+    </div>`;
+  }).join('');
+}
+
+function startSensors() {
+  if(sensorTimer) clearInterval(sensorTimer);
+  renderSensorGrid();
+
+  const ctx = document.getElementById('chart-temp-live').getContext('2d');
+  if(tempChart) tempChart.destroy();
+  tempChart = new Chart(ctx,{
+    type:'line',
+    data:{
+      labels:Array.from({length:30},(_,i)=>i===29?'NOW':`-${29-i}s`),
+      datasets:[{
+        label:'Temperature °C',
+        data:[...tempHistory],
+        borderColor:'#ef4444',
+        backgroundColor:'rgba(239,68,68,0.08)',
+        borderWidth:2,
+        pointRadius:0,
+        tension:0.4,
+        fill:true
+      }]
+    },
+    options:{
+      responsive:true,
+      animation:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{grid:{color:'#1a1e26'},ticks:{maxTicksLimit:6}},
+        y:{grid:{color:'#1a1e26'},min:50,max:130,title:{display:true,text:'°C',color:'#4a5066',font:{size:10}}}
+      }
+    }
+  });
+
+  sensorTimer = setInterval(()=>{
+    SENSOR_DEFS.forEach(s=>{
+      const drift = randBetween(-0.5,0.5);
+      sensorVals[s.key] = Math.min(s.max, Math.max(s.min, sensorVals[s.key]+drift*(s.max-s.min)*0.02));
+    });
+    renderSensorGrid();
+    tempHistory.shift();
+    tempHistory.push(sensorVals.temp);
+    tempChart.data.datasets[0].data = [...tempHistory];
+    tempChart.update('none');
+  },2000);
+}
+
+// Stop sensors when leaving
+document.querySelectorAll('.nav-item').forEach(item=>{
+  item.addEventListener('click',()=>{
+    if(!item.getAttribute('onclick').includes('sensors') && sensorTimer) {
+      clearInterval(sensorTimer); sensorTimer=null;
+    }
+  });
+});
+
+// ─────────────────────────────────────────────
+// ALERTS
+// ─────────────────────────────────────────────
+const ALERTS = [
+  {type:'crit',icon:'⚠',title:'Critical: Tool Wear Threshold Exceeded',detail:'Unit U-1005 — Tool wear at 278 hrs (threshold: 260 hrs). Recommend immediate replacement before next shift.',time:'2 min ago'},
+  {type:'warn',icon:'◈',title:'Warning: Vibration Spike Detected',detail:'Line A3, Spindle 2 — Vibration reading 4.8 mm/s exceeded 3.5 mm/s warning threshold. Monitor closely.',time:'11 min ago'},
+  {type:'warn',icon:'◉',title:'Warning: Defect Rate Elevated',detail:'Defect rate on Gear Assembly units up to 4.1% (baseline: 2.5%). Possible batch material issue.',time:'23 min ago'},
+  {type:'info',icon:'◎',title:'Info: Scheduled Maintenance in 2 hrs',detail:'Planned maintenance on Line A3 at 22:00. Auto-pause of prediction logging will activate.',time:'1 hr ago'},
+  {type:'info',icon:'◌',title:'Info: Model retrain completed',detail:'Model v2.3 deployed. Accuracy improved from 96.4% → 97.8%. Previous model archived.',time:'4 hrs ago'},
+];
+
+function renderAlerts() {
+  document.getElementById('alert-list').innerHTML = ALERTS.map(a=>`
+    <div class="alert-item ${a.type}">
+      <div class="alert-icon">${a.icon}</div>
+      <div class="alert-body">
+        <div class="alert-title">${a.title}</div>
+        <div class="alert-detail">${a.detail}</div>
+      </div>
+      <div class="alert-time">${a.time}</div>
+    </div>`).join('');
+  document.getElementById('alert-count').textContent = ALERTS.filter(a=>a.type!=='info').length;
+}
+renderAlerts();
+
+// ─────────────────────────────────────────────
+// LOG TABLE
+// ─────────────────────────────────────────────
+function renderLogTable(data) {
+  document.getElementById('log-table').innerHTML = data.slice(0,50).map((r,i)=>`
+    <tr>
+      <td style="font-family:var(--font-mono);color:var(--text3)">${r.id}</td>
+      <td style="font-family:var(--font-mono);font-size:12px">${r.unit_id}</td>
+      <td>${r.product_type}</td>
+      <td style="font-family:var(--font-mono);font-size:11px;color:var(--text2)">${r.timestamp}</td>
+      <td style="color:${r.defect_type!=='None'?'var(--danger)':'var(--text2)'};font-size:12px">${r.defect_type}</td>
+      <td style="font-family:var(--font-mono)">${(r.confidence*100).toFixed(1)}%</td>
+      <td><span class="status-pill ${r.outcome==='PASS'?'pass':'fail'}"><span class="status-dot"></span>${r.outcome}</span></td>
+      <td><button class="btn secondary" style="padding:3px 10px;font-size:11px" onclick="alert('Unit ${r.unit_id}\\nProduct: ${r.product_type}\\nOutcome: ${r.outcome}\\nConfidence: ${(r.confidence*100).toFixed(1)}%')">Details</button></td>
+    </tr>`).join('');
+}
+
+function filterLogs() {
+  const q = document.getElementById('log-search').value.toLowerCase();
+  const filtered = DB.inspections.filter(r=>
+    r.unit_id.toLowerCase().includes(q)||
+    r.product_type.toLowerCase().includes(q)||
+    r.outcome.toLowerCase().includes(q)||
+    r.defect_type.toLowerCase().includes(q)
+  );
+  renderLogTable(filtered);
+}
+
+// ─────────────────────────────────────────────
+// ML MODEL PAGE
+// ─────────────────────────────────────────────
+function renderModel() {
+  document.getElementById('model-arch').innerHTML = `
+    <div style="font-family:var(--font-mono);font-size:12px;line-height:2.2;color:var(--text2)">
+      <div><span style="color:var(--accent)">Type:</span> Keras Sequential · Binary Classification</div>
+      <div><span style="color:var(--accent)">Input:</span> 8 sensor features (normalized)</div>
+      <div><span style="color:var(--accent)">Layer 1:</span> Dense(64) · ReLU · Dropout(0.3)</div>
+      <div><span style="color:var(--accent)">Layer 2:</span> Dense(32) · ReLU · Dropout(0.2)</div>
+      <div><span style="color:var(--accent)">Layer 3:</span> Dense(16) · ReLU</div>
+      <div><span style="color:var(--accent)">Output:</span> Dense(1) · Sigmoid</div>
+      <div><span style="color:var(--accent)">Optimizer:</span> Adam (lr=0.001)</div>
+      <div><span style="color:var(--accent)">Loss:</span> Binary Cross-Entropy</div>
+      <div><span style="color:var(--accent)">Epochs:</span> 120 · Batch: 32</div>
+    </div>`;
+
+  const metrics = [
+    {name:'Accuracy',val:0.978},
+    {name:'Precision',val:0.961},
+    {name:'Recall',val:0.943},
+    {name:'F1 Score',val:0.952},
+    {name:'AUC-ROC',val:0.989},
+    {name:'Val Loss',val:0.043},
+  ];
+  document.getElementById('model-metrics').innerHTML = metrics.map(m=>`
+    <div class="metric-row">
+      <div class="metric-name">${m.name}</div>
+      <div class="metric-bar-wrap"><div class="metric-bar-fill" style="width:${(m.val*100).toFixed(0)}%"></div></div>
+      <div class="metric-num">${m.val.toFixed(3)}</div>
+    </div>`).join('');
+
+  // Feature importance chart
+  const fiCtx = document.getElementById('chart-feature-imp').getContext('2d');
+  new Chart(fiCtx,{
+    type:'bar',
+    data:{
+      labels:['Tool Wear','Vibration','Temperature','Torque','Pressure','RPM','Speed','Humidity'],
+      datasets:[{
+        data:[0.25,0.22,0.18,0.15,0.12,0.10,0.10,0.08],
+        backgroundColor:['#ef4444','#ef4444','#f59e0b','#f59e0b','#00e5a0','#00e5a0','#3b82f6','#3b82f6'],
+        borderRadius:4,borderWidth:0
+      }]
+    },
+    options:{
+      indexAxis:'y',responsive:true,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{grid:{color:'#1a1e26'},min:0,max:0.3,ticks:{callback:v=>v.toFixed(2)}},
+        y:{grid:{color:'#1a1e26'}}
+      }
+    }
+  });
+
+  // Confusion matrix
+  const cmCtx = document.getElementById('chart-confusion').getContext('2d');
+  new Chart(cmCtx,{
+    type:'bar',
+    data:{
+      labels:['True Negative','False Positive','False Negative','True Positive'],
+      datasets:[{
+        data:[326,14,17,143],
+        backgroundColor:['rgba(0,229,160,0.7)','rgba(239,68,68,0.5)','rgba(245,158,11,0.5)','rgba(0,229,160,0.7)'],
+        borderRadius:4,borderWidth:0
+      }]
+    },
+    options:{
+      responsive:true,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{grid:{color:'#1a1e26'}},
+        y:{grid:{color:'#1a1e26'}}
+      }
+    }
+  });
+}
+
+// ─────────────────────────────────────────────
+// DATABASE EXPLORER
+// ─────────────────────────────────────────────
+function dbQuery(type) {
+  const out = document.getElementById('db-output');
+  const countEl = document.getElementById('db-row-count');
+  let rows, header, result;
+
+  if(type==='all') {
+    rows = DB.inspections.slice(0,20);
+    header = `-- SELECT * FROM inspections LIMIT 20\n-- ${DB.inspections.length} total rows\n\n`;
+    result = header + rows.map(r=>`[${r.id}] ${r.unit_id.padEnd(10)} | ${r.product_type.padEnd(20)} | ${r.timestamp} | ${r.outcome} | conf: ${(r.confidence*100).toFixed(1)}%`).join('\n');
+    countEl.textContent = `${rows.length} rows returned of ${DB.inspections.length} total`;
+  } else if(type==='defects') {
+    rows = DB.inspections.filter(r=>r.outcome==='FAIL').slice(0,20);
+    header = `-- SELECT * FROM inspections WHERE outcome = 'FAIL'\n-- ${rows.length} defect records found\n\n`;
+    result = header + rows.map(r=>`[${r.id}] ${r.unit_id.padEnd(10)} | ${r.defect_type.padEnd(20)} | temp: ${r.temp.toFixed(1)}°C | vib: ${r.vibration.toFixed(2)} | wear: ${r.tool_wear}hrs`).join('\n');
+    countEl.textContent = `${rows.length} rows returned`;
+  } else if(type==='stats') {
+    const total = DB.inspections.length;
+    const fails = DB.inspections.filter(r=>r.outcome==='FAIL').length;
+    const avgConf = DB.inspections.reduce((s,r)=>s+r.confidence,0)/total;
+    const avgTemp = DB.inspections.reduce((s,r)=>s+r.temp,0)/total;
+    result = `-- SELECT stats FROM inspections\n\ntotal_inspections : ${total}\ntotal_defects     : ${fails}\npass_count        : ${total-fails}\ndefect_rate       : ${(fails/total*100).toFixed(2)}%\navg_confidence    : ${(avgConf*100).toFixed(2)}%\navg_temperature   : ${avgTemp.toFixed(2)}°C\nmost_defective    : Gear Assembly (est)\nunique_products   : ${[...new Set(DB.inspections.map(r=>r.product_type))].length}`;
+    countEl.textContent = 'Aggregate query';
+  } else if(type==='recent') {
+    rows = DB.inspections.slice(0,5);
+    header = `-- SELECT * FROM inspections ORDER BY id DESC LIMIT 5\n\n`;
+    result = header + rows.map(r=>`[${r.id}] ${r.unit_id} → ${r.outcome} (${(r.confidence*100).toFixed(1)}%) @ ${r.timestamp}`).join('\n');
+    countEl.textContent = '5 rows returned';
+  }
+
+  out.textContent = result;
+  document.querySelectorAll('.tabs .tab').forEach((t,i)=>{
+    t.classList.remove('active');
+    if(['all','defects','stats','recent'][i]===type) t.classList.add('active');
+  });
+}
+
+// Live stat updates
+setInterval(()=>{
+  if(document.getElementById('page-dashboard').classList.contains('active')) {
+    const el = document.getElementById('s-defects');
+    const v = parseInt(el.textContent);
+    if(Math.random()<0.15) el.textContent = v+1;
+  }
+},5000);
+
+// ─────────────────────────────────────────────
+// MECHANICAL ANALYSIS PAGE
+// ─────────────────────────────────────────────
+
+const COMPONENTS = {
+  gear: {
+    name: 'Gear Assembly',
+    material: 'AISI 4140 Steel',
+    force: 12400,       // N (tangential)
+    area: 180,          // mm²
+    E: 205,             // GPa
+    yieldStrength: 655, // MPa
+    ultStrength: 1020,
+    appliedStress: 68.9,// MPa
+    shearStress: 41.2,
+    torque: 340,        // Nm
+    rpm: 1450,
+    wearRate: 0.0018,   // mm/hr
+    mfgProcess: ['Raw Steel Billet','Forging','Rough Turning','Gear Hobbing','Heat Treatment','Grinding','QC Inspection'],
+    mfgRisk:    [0.05, 0.12, 0.08, 0.22, 0.18, 0.09, 0.03],
+    activeStep: 3,
+    lifeHrs: 18000,
+    usedHrs: 6400,
+    fatigueLimit: 310,
+  },
+  shaft: {
+    name: 'Drive Shaft',
+    material: 'EN24 Alloy Steel',
+    force: 8200,
+    area: 314,
+    E: 200,
+    yieldStrength: 580,
+    ultStrength: 850,
+    appliedStress: 26.1,
+    shearStress: 19.8,
+    torque: 420,
+    rpm: 3200,
+    wearRate: 0.0009,
+    mfgProcess: ['Steel Bar Stock','Turning (CNC)','Drilling','Spline Milling','Shot Peening','Balancing','QC Inspection'],
+    mfgRisk:    [0.03, 0.10, 0.06, 0.15, 0.08, 0.05, 0.03],
+    activeStep: 2,
+    lifeHrs: 25000,
+    usedHrs: 3200,
+    fatigueLimit: 280,
+  },
+  disc: {
+    name: 'Brake Disc',
+    material: 'Grey Cast Iron GG25',
+    force: 6800,
+    area: 520,
+    E: 110,
+    yieldStrength: 250,
+    ultStrength: 280,
+    appliedStress: 13.1,
+    shearStress: 8.4,
+    torque: 0,
+    rpm: 800,
+    wearRate: 0.0042,
+    mfgProcess: ['Pig Iron Melt','Sand Casting','Knockout & Cleaning','Rough Turning','Face Grinding','Drilling & Tapping','QC Inspection'],
+    mfgRisk:    [0.08, 0.20, 0.10, 0.07, 0.12, 0.06, 0.03],
+    activeStep: 1,
+    lifeHrs: 8000,
+    usedHrs: 5100,
+    fatigueLimit: 120,
+  },
+  cam: {
+    name: 'Camshaft',
+    material: 'Chilled Cast Iron / 5115 Steel',
+    force: 3400,
+    area: 240,
+    E: 185,
+    yieldStrength: 480,
+    ultStrength: 680,
+    appliedStress: 14.2,
+    shearStress: 9.6,
+    torque: 180,
+    rpm: 725,
+    wearRate: 0.0012,
+    mfgProcess: ['Casting / Forging','CNC Turning','Cam Lobe Milling','Induction Hardening','Grinding','Lapping','QC Inspection'],
+    mfgRisk:    [0.06, 0.09, 0.18, 0.14, 0.10, 0.05, 0.03],
+    activeStep: 3,
+    lifeHrs: 22000,
+    usedHrs: 4800,
+    fatigueLimit: 240,
+  }
+};
+
+const MATERIALS = [
+  {name:'AISI 4140 Steel', E:205, yield:655, ult:1020, density:7.85, use:'Gears, Shafts'},
+  {name:'EN24 Alloy Steel', E:200, yield:580, ult:850, density:7.83, use:'Drive Shafts'},
+  {name:'Grey Cast Iron GG25', E:110, yield:250, ult:280, density:7.20, use:'Brake Discs'},
+  {name:'Al 7075-T6', E:71.7, yield:503, ult:572, density:2.81, use:'Housings'},
+  {name:'PEEK Polymer', E:3.6, yield:91, ult:100, density:1.32, use:'Bushings'},
+];
+
+let activeComp = 'gear';
+let lifecycleChart = null;
+let fatigueChart = null;
+
+function selectComp(key) {
+  activeComp = key;
+  document.querySelectorAll('.comp-btn').forEach(b=>b.classList.remove('active'));
+  event.target.classList.add('active');
+  renderMechPage();
+}
+
+function renderMechPage() {
+  const c = COMPONENTS[activeComp];
+
+  // Badge
+  document.getElementById('comp-name-badge').textContent = c.name.toUpperCase();
+
+  // SOM Cards
+  const fos = (c.yieldStrength / c.appliedStress).toFixed(2);
+  const strain = (c.appliedStress / (c.E * 1000) * 1000).toFixed(4); // micro-strain in milli
+  const fosColor = fos >= 3 ? 'var(--accent)' : fos >= 2 ? 'var(--warn)' : 'var(--danger)';
+  document.getElementById('som-cards').innerHTML = `
+    <div class="som-card">
+      <div class="som-card-title">Normal Stress (σ)</div>
+      <div class="som-card-val" style="color:var(--info)">${c.appliedStress} MPa</div>
+      <div class="som-card-formula">σ = F/A = ${c.force}N / ${c.area}mm²</div>
+      <div class="som-card-insight">${c.appliedStress < c.yieldStrength*0.4 ? '✓ Well within elastic limit' : '⚠ Approaching yield zone'}</div>
+    </div>
+    <div class="som-card">
+      <div class="som-card-title">Shear Stress (τ)</div>
+      <div class="som-card-val" style="color:var(--warn)">${c.shearStress} MPa</div>
+      <div class="som-card-formula">τ = 0.577 × σ_yield (Von Mises)</div>
+      <div class="som-card-insight">Max shear = ${(c.yieldStrength*0.577).toFixed(1)} MPa</div>
+    </div>
+    <div class="som-card">
+      <div class="som-card-title">Factor of Safety</div>
+      <div class="som-card-val" style="color:${fosColor}">${fos}</div>
+      <div class="som-card-formula">FOS = σ_yield / σ_applied</div>
+      <div class="som-card-insight">${fos>=3?'✓ Safe — FOS ≥ 3':fos>=2?'⚠ Acceptable — FOS 2–3':'✗ Low FOS — Redesign needed'}</div>
+    </div>
+    <div class="som-card">
+      <div class="som-card-title">Young's Modulus (E)</div>
+      <div class="som-card-val" style="color:var(--text)">${c.E} GPa</div>
+      <div class="som-card-formula">ε = σ/E = ${(c.appliedStress/(c.E*1000)*1e6).toFixed(1)} μɛ</div>
+      <div class="som-card-insight">Material: ${c.material}</div>
+    </div>
+    <div class="som-card">
+      <div class="som-card-title">Yield Strength</div>
+      <div class="som-card-val" style="color:var(--accent)">${c.yieldStrength} MPa</div>
+      <div class="som-card-formula">σ_ult = ${c.ultStrength} MPa</div>
+      <div class="som-card-insight">Ductility margin: ${(c.ultStrength-c.yieldStrength)} MPa</div>
+    </div>
+    <div class="som-card">
+      <div class="som-card-title">Torque / RPM</div>
+      <div class="som-card-val" style="color:var(--purple)">${c.torque > 0 ? c.torque+' Nm' : 'N/A'}</div>
+      <div class="som-card-formula">P = 2πNT/60 = ${c.torque>0?(2*Math.PI*c.rpm*c.torque/60/1000).toFixed(2):0} kW</div>
+      <div class="som-card-insight">Operating speed: ${c.rpm} RPM</div>
+    </div>`;
+
+  // Stress utilisation bars
+  const stresses = [
+    {name:'Applied σ vs Yield', used: c.appliedStress, limit: c.yieldStrength},
+    {name:'Shear τ vs Max Shear', used: c.shearStress, limit: c.yieldStrength*0.577},
+    {name:'σ vs Ultimate Strength', used: c.appliedStress, limit: c.ultStrength},
+  ];
+  document.getElementById('stress-bars').innerHTML = stresses.map(s=>{
+    const pct = Math.min(100,(s.used/s.limit*100)).toFixed(1);
+    const col = pct>75?'var(--danger)':pct>50?'var(--warn)':'var(--accent)';
+    return `<div style="margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px">
+        <span style="color:var(--text2);font-family:var(--font-mono)">${s.name}</span>
+        <span style="color:${col};font-family:var(--font-mono)">${s.used} / ${s.limit.toFixed(0)} MPa (${pct}%)</span>
+      </div>
+      <div class="stress-gauge-bar"><div class="stress-gauge-fill" style="width:${pct}%;background:${col}"></div></div>
+    </div>`;
+  }).join('');
+
+  // Manufacturing steps
+  document.getElementById('mfg-steps').innerHTML = c.mfgProcess.map((step,i)=>{
+    const risk = c.mfgRisk[i];
+    const riskCol = risk>0.15?'var(--danger)':risk>0.08?'var(--warn)':'var(--accent)';
+    return `<div class="mfg-step${i===c.activeStep?' active-step':''}">
+      <div class="mfg-step-icon">${['🔩','🔨','⚙','🔧','🔥','✦','✓'][i]||'●'}</div>
+      <div class="mfg-step-name">${step}</div>
+      <div class="mfg-step-detail" style="color:${riskCol}">${(risk*100).toFixed(0)}% risk</div>
+    </div>`;
+  }).join('');
+  const activeRisk = c.mfgRisk[c.activeStep];
+  document.getElementById('mfg-insight').innerHTML =
+    `<span style="color:var(--warn);font-family:var(--font-mono);font-size:11px">HIGHEST RISK STAGE: </span>` +
+    `${c.mfgProcess[c.activeStep]} — ${(activeRisk*100).toFixed(0)}% defect probability. ` +
+    `ML model weights this stage's sensor readings by ${(activeRisk*3.2).toFixed(2)}× in prediction.`;
+
+  // Material table
+  document.getElementById('material-table').innerHTML =
+    `<thead><tr><th>Material</th><th>E (GPa)</th><th>Yield (MPa)</th><th>ρ (g/cm³)</th><th>Use Case</th></tr></thead><tbody>` +
+    MATERIALS.map(m=>`<tr class="${m.name===c.material?'highlight':''}">
+      <td>${m.name}${m.name===c.material?' ← selected':''}</td>
+      <td>${m.E}</td><td>${m.yield}</td><td>${m.density}</td><td>${m.use}</td>
+    </tr>`).join('') + '</tbody>';
+
+  // Wear calculator init
+  updateWear(document.getElementById('wear-slider').value, c);
+
+  // Lifecycle chart
+  if(lifecycleChart) lifecycleChart.destroy();
+  const lcCtx = document.getElementById('chart-lifecycle').getContext('2d');
+  const remaining = c.lifeHrs - c.usedHrs;
+  lifecycleChart = new Chart(lcCtx, {
+    type:'doughnut',
+    data:{
+      labels:['Used Life','Remaining Life'],
+      datasets:[{
+        data:[c.usedHrs, remaining],
+        backgroundColor:['rgba(239,68,68,0.7)','rgba(0,229,160,0.5)'],
+        borderWidth:0, hoverOffset:4
+      }]
+    },
+    options:{
+      responsive:true,
+      cutout:'60%',
+      plugins:{
+        legend:{position:'bottom',labels:{color:'#8a909e',font:{size:11},padding:10}},
+        tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${ctx.raw.toLocaleString()} hrs`}}
+      }
+    }
+  });
+
+  // Fatigue S-N chart
+  if(fatigueChart) fatigueChart.destroy();
+  const fnCtx = document.getElementById('chart-fatigue').getContext('2d');
+  const cycles = [1e3,1e4,1e5,1e6,1e7,1e8];
+  const snData = cycles.map(n=>{
+    if(n<=1e4) return c.ultStrength*0.9;
+    if(n>=1e7) return c.fatigueLimit;
+    return c.fatigueLimit + (c.ultStrength*0.9-c.fatigueLimit)*Math.pow(1-Math.log10(n/1e4)/3,1.4);
+  });
+  fatigueChart = new Chart(fnCtx, {
+    type:'line',
+    data:{
+      labels:cycles.map(n=>n.toExponential(0)),
+      datasets:[
+        {label:'S-N Curve',data:snData,borderColor:'#3b82f6',backgroundColor:'rgba(59,130,246,0.08)',borderWidth:2,tension:0.4,fill:true,pointRadius:4},
+        {label:'Fatigue Limit',data:Array(6).fill(c.fatigueLimit),borderColor:'#ef4444',borderDash:[5,5],borderWidth:1.5,pointRadius:0}
+      ]
+    },
+    options:{
+      responsive:true,
+      plugins:{legend:{labels:{color:'#8a909e',font:{size:11}}}},
+      scales:{
+        x:{grid:{color:'#1a1e26'},title:{display:true,text:'Cycles (N)',color:'#4a5066',font:{size:10}}},
+        y:{grid:{color:'#1a1e26'},title:{display:true,text:'Stress Amplitude (MPa)',color:'#4a5066',font:{size:10}},min:0}
+      }
+    }
+  });
+
+  // Knowledge bridge
+  const mechConcepts = ['Normal Stress σ=F/A','Shear Stress','Factor of Safety','Young\'s Modulus','Strain ε=σ/E','Von Mises Criterion','Fatigue Limit','S-N Curve','Taylor\'s Tool Life','CNC Turning','Gear Hobbing','Heat Treatment','Sand Casting','Shot Peening','GD&T / Tolerancing'];
+  document.getElementById('mech-tags').innerHTML = mechConcepts.map(t=>`<span class="knowledge-tag">${t}</span>`).join('');
+  document.getElementById('bridge-points').innerHTML = [
+    '📐 SOM principles explain <em>why</em> tool wear and torque are top ML features — they directly drive stress beyond yield.',
+    '🏭 Knowing manufacturing stages (hobbing, hardening) lets me assign higher model weights to high-risk process sensors.',
+    '🔁 Fatigue analysis informs the <em>time dimension</em> of predictions — components near their SN-curve knee fail suddenly.',
+    '⚙ Material property knowledge prevents false alarms — Al alloy thresholds differ from steel by 3–4×.',
+  ].map(p=>`<div style="line-height:1.5">${p}</div>`).join('');
+}
+
+function updateWear(val, comp) {
+  const c = comp || COMPONENTS[activeComp];
+  document.getElementById('wear-display').textContent = val + ' hrs';
+  const wearDepth = (val * c.wearRate).toFixed(3);
+  const toolLifeUsed = (val/300*100).toFixed(0);
+  const surfaceRa = (0.4 + val*0.008).toFixed(2);
+  const qualityRisk = val > 220 ? 'CRITICAL' : val > 150 ? 'WARNING' : 'NORMAL';
+  const riskColor = val>220?'var(--danger)':val>150?'var(--warn)':'var(--accent)';
+  document.getElementById('wear-results').innerHTML = `
+    <div class="wear-result-cell"><div class="label">Wear Depth</div><div class="val" style="color:var(--info)">${wearDepth}<span style="font-size:11px"> mm</span></div></div>
+    <div class="wear-result-cell"><div class="label">Tool Life Used</div><div class="val" style="color:${riskColor}">${toolLifeUsed}<span style="font-size:11px">%</span></div></div>
+    <div class="wear-result-cell"><div class="label">Surface Ra</div><div class="val" style="color:var(--warn)">${surfaceRa}<span style="font-size:11px"> μm</span></div></div>
+  `;
+  document.getElementById('wear-verdict').innerHTML =
+    `Quality Risk: <span style="color:${riskColor};font-weight:500">${qualityRisk}</span>` +
+    (val>220?' — Immediate tool change recommended. ML model defect probability ↑ 3.4×.':
+     val>150?' — Monitor closely. Schedule replacement within next 50 hrs.':
+     ' — Within acceptable operating range. Continue monitoring.');
+}
+
+// Hook wear slider
+document.getElementById('wear-slider').addEventListener('input', function(){ updateWear(this.value); });
+
+// Init mechanical page
+function initMechIfNeeded() {
+  if(document.getElementById('page-mechanalysis').classList.contains('active')) {
+    renderMechPage();
+  }
+}
+
+// Patch showPage to init mech
+const _origShowPage = showPage;
+showPage = function(id) {
+  _origShowPage(id);
+  if(id==='mechanalysis') renderMechPage();
+};
+
+</script>
+</body>
+</html>
